@@ -3,8 +3,11 @@ package zerr
 // Wrap returns an error with the [Error] severity and no code, wrapping err.
 // The severity and code of err are not inherited.
 //
-// The result is not nil even if err is nil: check err before wrapping it.
+// It returns nil if err is nil.
 func Wrap(err error, message string) error {
+	if err == nil {
+		return nil
+	}
 	return &ZError{
 		severity: Error,
 		code:     0,
@@ -15,6 +18,9 @@ func Wrap(err error, message string) error {
 
 // WrapS is like [Wrap] with the given severity.
 func WrapS(severity Severity, err error, message string) error {
+	if err == nil {
+		return nil
+	}
 	return &ZError{
 		severity: severity,
 		code:     0,
@@ -25,6 +31,9 @@ func WrapS(severity Severity, err error, message string) error {
 
 // WrapC is like [Wrap] with the given code.
 func WrapC(code int64, err error, message string) error {
+	if err == nil {
+		return nil
+	}
 	return &ZError{
 		severity: Error,
 		code:     code,
@@ -35,6 +44,9 @@ func WrapC(code int64, err error, message string) error {
 
 // WrapSC is like [Wrap] with the given severity and code.
 func WrapSC(severity Severity, code int64, err error, message string) error {
+	if err == nil {
+		return nil
+	}
 	return &ZError{
 		severity: severity,
 		code:     code,

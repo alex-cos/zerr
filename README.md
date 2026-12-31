@@ -109,7 +109,8 @@ if err := someFunction(); err != nil {
 
 Two things to keep in mind:
 
-- **Check for `nil` first.** `Wrap(nil, msg)` and its variants return a non-nil error.
+- **Wrapping `nil` gives `nil`.** `Wrap(nil, msg)` and its variants return `nil`, so use `New` or `Errorf` to create
+  an error that has no cause.
 - **Severity and code are not inherited.** The new error has the `Error` severity and no code unless you give them,
   even if the wrapped error is a `zerr` with its own.
 

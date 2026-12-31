@@ -158,6 +158,15 @@ func TestErrorfWrapping(t *testing.T) {
 	})
 }
 
+func TestWrapNil(t *testing.T) {
+	t.Parallel()
+
+	assert.NoError(t, zerr.Wrap(nil, "message"))
+	assert.NoError(t, zerr.WrapS(zerr.Critical, nil, "message"))
+	assert.NoError(t, zerr.WrapC(12, nil, "message"))
+	assert.NoError(t, zerr.WrapSC(zerr.Critical, 12, nil, "message"))
+}
+
 func TestCodeFormatting(t *testing.T) {
 	t.Parallel()
 
