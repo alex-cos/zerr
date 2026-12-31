@@ -2,6 +2,8 @@ package zerr
 
 import "errors"
 
+// IsSeverity reports whether the first [ZError] in the chain of err has the
+// given severity. The errors it wraps are not examined.
 func IsSeverity(err error, severity Severity) bool {
 	var zerr *ZError
 	if errors.As(err, &zerr) {
@@ -10,6 +12,8 @@ func IsSeverity(err error, severity Severity) bool {
 	return false
 }
 
+// GetCode returns the code of the first [ZError] in the chain of err, which is
+// zero if it has no code. The boolean is false if the chain has no ZError.
 func GetCode(err error) (int64, bool) {
 	var zerr *ZError
 	if errors.As(err, &zerr) {
@@ -18,6 +22,9 @@ func GetCode(err error) (int64, bool) {
 	return 0, false
 }
 
+// GetMessage returns the message of the first [ZError] in the chain of err,
+// without the text added by the errors wrapping it. If the chain has no ZError,
+// it returns err.Error(), or an empty string if err is nil.
 func GetMessage(err error) string {
 	var zerr *ZError
 	if err == nil {
@@ -29,6 +36,9 @@ func GetMessage(err error) string {
 	return err.Error()
 }
 
+// Chain returns err followed by the errors it wraps, from outer to inner. It
+// stops at an error wrapping several errors, such as the result of
+// [errors.Join]. It returns nil if err is nil.
 func Chain(err error) []error {
 	if err == nil {
 		return nil

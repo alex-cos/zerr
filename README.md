@@ -13,7 +13,7 @@
 
 - **Severity levels** — `Debug`, `Info`, `Notice`, `Warning`, `Error`, `Critical`, `Fatal`
 - **Error codes** — attach a numeric code to any error for machine-readable handling
-- **Error wrapping** — wrap existing errors while preserving severity and code
+- **Error wrapping** — wrap existing errors with a new message, severity and code, keeping the cause reachable
 - **Standard library compatible** — works with `errors.Is`, `errors.As`, and `fmt.Errorf`
 - **Zero dependencies**
 
@@ -52,8 +52,8 @@ err := zerr.New("not found")
 ### With severity
 
 ```go
-err := zerr.NewS(zerr.Warning, "disk space low")
-err := zerr.NewS(zerr.Critical, "database unreachable")
+warn := zerr.NewS(zerr.Warning, "disk space low")
+crit := zerr.NewS(zerr.Critical, "database unreachable")
 // Warning - disk space low
 // Critical - database unreachable
 ```
@@ -64,6 +64,8 @@ err := zerr.NewS(zerr.Critical, "database unreachable")
 err := zerr.NewC(404, "resource not found")
 // Error[404] - resource not found
 ```
+
+A code of `0` means "no code" and is not printed. Any other value is, including negative ones.
 
 ### With severity and code
 
@@ -81,40 +83,60 @@ err := zerr.ErrorCf(1001, "timeout after %ds", seconds)
 err := zerr.ErrorSCf(zerr.Critical, 2001, "connection lost to %s", host)
 ```
 
-## Wrapping Errors
-
-Wrap an existing error while adding context, severity, and/or a code:
+The formatted constructors support `%w`, like `fmt.Errorf`:
 
 ```go
-origErr := someFunction()
-
-err := zerr.Wrap(origErr, "failed to process request")
-err := zerr.WrapS(zerr.Critical, origErr, "database connection lost")
-err := zerr.WrapC(5001, origErr, "upstream timeout")
-err := zerr.WrapSC(zerr.Fatal, 9001, origErr, "system unrecoverable")
+err := zerr.Errorf("read config: %w", io.EOF)
+// Error - read config: EOF
+errors.Is(err, io.EOF) // true
 ```
+
+The text of the wrapped error is then part of `Message()`. With a single `%w`, `Unwrap()` returns the wrapped error.
+With several, it returns the error built by `fmt.Errorf`, which `errors.Is` and `errors.As` can traverse.
+
+## Wrapping Errors
+
+Wrap an existing error while adding context, severity, and/or a code. Use the one that fits:
+
+```go
+if err := someFunction(); err != nil {
+    return zerr.Wrap(err, "failed to process request")
+    // return zerr.WrapS(zerr.Critical, err, "database connection lost")
+    // return zerr.WrapC(5001, err, "upstream timeout")
+    // return zerr.WrapSC(zerr.Fatal, 9001, err, "system unrecoverable")
+}
+```
+
+Two things to keep in mind:
+
+- **Check for `nil` first.** `Wrap(nil, msg)` and its variants return a non-nil error.
+- **Severity and code are not inherited.** The new error has the `Error` severity and no code unless you give them,
+  even if the wrapped error is a `zerr` with its own.
 
 ## Inspecting Errors
 
 ### Using helper functions (recommended)
 
 ```go
-zerr.IsSeverity(err, zerr.Warning) // true/false
-code, ok := zerr.GetCode(err)      // 404, true
-msg := zerr.GetMessage(err)        // "lookup failed"
-```
-
-### Using type assertion
-
-```go
 err := zerr.WrapC(404, zerr.New("user not found"), "lookup failed")
 
-zerr := err.(*zerr.ZError)
+zerr.IsSeverity(err, zerr.Error) // true
+code, ok := zerr.GetCode(err)    // 404, true
+msg := zerr.GetMessage(err)      // "lookup failed"
+```
 
-zerr.Severity()  // Error
-zerr.Code()      // 404
-zerr.Message()   // "lookup failed"
-zerr.Unwrap()    // returns the wrapped error
+These three helpers only look at the first `zerr` error of the chain, not at the ones it wraps.
+
+### Using errors.As
+
+```go
+var ze *zerr.ZError
+if errors.As(err, &ze) {
+    ze.Severity() // Error
+    ze.Code()     // 404
+    ze.Message()  // "lookup failed"
+    ze.Unwrap()   // returns the wrapped error
+}
 ```
 
 ## Standard Library Compatibility
@@ -128,9 +150,9 @@ if errors.Is(err, io.EOF) {
 }
 
 // errors.As — extract a specific error type from the chain
-var zerr *zerr.ZError
-if errors.As(err, &zerr) {
-    fmt.Printf("Code: %d, Severity: %s\n", zerr.Code(), zerr.Severity())
+var ze *zerr.ZError
+if errors.As(err, &ze) {
+    fmt.Printf("Code: %d, Severity: %s\n", ze.Code(), ze.Severity())
 }
 ```
 
@@ -184,7 +206,7 @@ if errors.As(err, &zerr) {
 
 | Function | Returns | Description |
 | -------- | --------- | ------------- |
-| `IsSeverity(err, sev)` | `bool` | Check if error (or any in chain) has severity |
-| `GetCode(err)` | `(int64, bool)` | Get error code, false if not a zerr |
-| `GetMessage(err)` | `string` | Get message or fallback to `err.Error()` |
-| `Chain(err)` | `[]error` | Get the full error chain from outer to inner |
+| `IsSeverity(err, sev)` | `bool` | Check the severity of the first zerr in the chain |
+| `GetCode(err)` | `(int64, bool)` | Get the code of the first zerr in the chain, false if there is none |
+| `GetMessage(err)` | `string` | Get the message of the first zerr in the chain, or fallback to `err.Error()` |
+| `Chain(err)` | `[]error` | Get the error chain from outer to inner, stopping at joined errors |

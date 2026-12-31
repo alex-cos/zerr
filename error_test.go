@@ -109,6 +109,62 @@ func TestError(t *testing.T) {
 	})
 }
 
+func TestErrorfWrapping(t *testing.T) {
+	t.Parallel()
+
+	first := errors.New("first")
+	second := errors.New("second")
+
+	t.Run("every formatted constructor supports %w", func(t *testing.T) {
+		t.Parallel()
+
+		tests := []struct {
+			err      error
+			expected string
+		}{
+			{zerr.Errorf("read: %w", first), "Error - read: first"},
+			{zerr.ErrorSf(zerr.Warning, "read: %w", first), "Warning - read: first"},
+			{zerr.ErrorCf(12, "read: %w", first), "Error[12] - read: first"},
+			{zerr.ErrorSCf(zerr.Info, 12, "read: %w", first), "Info[12] - read: first"},
+		}
+		for _, tt := range tests {
+			assert.Equal(t, tt.expected, tt.err.Error())
+			assert.ErrorIs(t, tt.err, first)
+			assert.Equal(t, []error{tt.err, first}, zerr.Chain(tt.err))
+		}
+	})
+
+	t.Run("keeps the text following the cause", func(t *testing.T) {
+		t.Parallel()
+		err := zerr.Errorf("read %w (retried)", first)
+		assert.Equal(t, "Error - read first (retried)", err.Error())
+		assert.Equal(t, "read first (retried)", zerr.GetMessage(err))
+	})
+
+	t.Run("supports several %w", func(t *testing.T) {
+		t.Parallel()
+		err := zerr.Errorf("%w and %w", first, second)
+		assert.Equal(t, "Error - first and second", err.Error())
+		assert.ErrorIs(t, err, first)
+		assert.ErrorIs(t, err, second)
+	})
+
+	t.Run("does not wrap without %w", func(t *testing.T) {
+		t.Parallel()
+		err := zerr.Errorf("read: %v", first)
+		assert.Equal(t, "Error - read: first", err.Error())
+		assert.NotErrorIs(t, err, first)
+		assert.Len(t, zerr.Chain(err), 1)
+	})
+}
+
+func TestCodeFormatting(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Error[-32601] - method not found", zerr.NewC(-32601, "method not found").Error())
+	assert.Equal(t, "Error - no code", zerr.NewC(0, "no code").Error())
+}
+
 func TestWrap(t *testing.T) {
 	t.Parallel()
 
